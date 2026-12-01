@@ -11,7 +11,8 @@ header{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-
 h1{font-size:clamp(24px,4vw,42px);line-height:1.15;margin:0 0 8px;letter-spacing:-.025em}p{margin:0;color:#b9c6d5}
 nav{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;color:inherit;background:#222e3d;border:1px solid #45576c;border-radius:8px;padding:8px 13px;cursor:pointer}
 button:hover,button[aria-pressed=true]{background:#314b65}button:focus-visible,canvas:focus-visible{outline:2px solid #84d5ff;outline-offset:3px}
-.stage{position:relative;height:clamp(430px,72vh,850px);overflow:hidden;border-radius:16px;border:1px solid #344253;background:radial-gradient(ellipse at 50% 39%,#394958,#16202d 75%)}
+.stage.tall{height:clamp(620px,96vh,1300px)}
+.stage{position:relative;height:clamp(480px,82vh,1000px);overflow:hidden;border-radius:16px;border:1px solid #344253;background:radial-gradient(ellipse at 50% 39%,#394958,#16202d 75%)}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #344253;border-radius:12px;padding:12px}
 .toolbar-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
@@ -84,7 +85,7 @@ footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #34425
 <div class="stage"><canvas id="view" tabindex="0" aria-label="โมเดลชุดฝึกไฟฟ้า–ลม 3 มิติ ใช้ปุ่มลูกศรเพื่อหมุน และปุ่มบวกหรือลบเพื่อซูม"></canvas><svg id="overlay" aria-hidden="true"></svg><div id="tip" hidden></div><div id="selection" hidden></div><p id="error" role="status" hidden>เปิดโมเดล 3 มิติไม่สำเร็จ ลองโหลดหน้าใหม่ หรือเปิดไฟล์ใน Chrome หรือ Edge</p></div>
 <footer>
   <div class="toolbar-row">
-    <p id="guide">ลากซ้ายเพื่อหมุน · Ctrl + ลากซ้ายเพื่อเลื่อน · หมุนล้อหรือลากขวาเพื่อซูม</p>
+    <p id="guide">ลากซ้ายเพื่อเลื่อน · Alt + ลากซ้ายเพื่อหมุน · หมุนล้อหรือลากขวาเพื่อซูม</p>
     <nav aria-label="หมุนและซูม">
       <button id="rotate-left" aria-label="หมุนซ้าย" title="หมุนซ้าย">↶</button>
       <button id="rotate-right" aria-label="หมุนขวา" title="หมุนขวา">↷</button>
@@ -1602,12 +1603,13 @@ function start() {
     } else {
       zoomTarget=distance;
       zoomAnchor=null;
-      if(e.ctrlKey) {
-        const offset=screenOffset(dx,dy,canvas.getBoundingClientRect());
-        target=target.map((v,i)=>v-distance*offset[i]);
-      } else {
+      // Left-drag pans the board; Alt + left-drag rotates it.
+      if(e.altKey) {
         yaw-=dx*.009;
         pitch=clamp(pitch+dy*.009,.12,1.565);
+      } else {
+        const offset=screenOffset(dx,dy,canvas.getBoundingClientRect());
+        target=target.map((v,i)=>v-distance*offset[i]);
       }
     }
     drag.x=e.clientX;drag.y=e.clientY;schedule();
@@ -1894,6 +1896,8 @@ function start() {
     if(!on && extPowerOn) setExtPower(false);
     if(on!==expansion) record('X',on?1:0);
     expansion=on;
+    // The fitted panel makes the board twice as deep: give the 3D view more height.
+    canvas.parentElement.classList.toggle('tall',on);
     extButton.setAttribute('aria-pressed',String(on));
     extButton.textContent=on?'− ถอดแผงเสริม':'＋ เพิ่มแผงเสริม';
     for(const row of speedPanel.querySelectorAll('[data-ext]')) row.hidden=!on;
@@ -2262,6 +2266,11 @@ function start() {
     else if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z' && !e.target.closest('input,textarea')) {
       e.preventDefault();document.querySelector('#undo').click();
     }
+    else if(e.key==='Alt' && (drag || canvas.matches(':hover'))) e.preventDefault();
+  });
+  // Releasing Alt after an Alt-drag rotation must not jump focus to the browser menu.
+  document.addEventListener('keyup',e=>{
+    if(e.key==='Alt' && (drag || canvas.matches(':hover'))) e.preventDefault();
   });
   document.querySelector('#toggle').onclick=e=>{
     showInk=!showInk;
