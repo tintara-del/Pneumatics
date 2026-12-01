@@ -8,10 +8,11 @@
 :root{color-scheme:dark;--ink:#eef4f5;--muted:#a9bcc6;--line:#2b404d;--cyan:#63e2da}
 *{box-sizing:border-box}
 body{margin:0;background:#101c26;color:var(--ink);font:16px/1.6 system-ui,"Leelawadee UI",sans-serif}
-main{max-width:1380px;margin:auto;padding:clamp(18px,4vw,56px)}
-h1,h2,p{margin:0}h1{font-size:clamp(28px,4.5vw,54px);line-height:1.18;letter-spacing:-.03em}
-header p{color:var(--muted);margin:10px 0 24px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:18px;align-items:start}
+main{margin:auto;padding:10px clamp(8px,1.2vw,18px)}
+h1,h2,p{margin:0}h1{font-size:clamp(20px,2vw,26px);line-height:1.2;letter-spacing:-.02em}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:8px}
+header p{color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);gap:12px;align-items:start}
 .viewer,aside{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#162633}
 .viewport{position:relative;display:grid;place-items:center;min-height:290px;aspect-ratio:1.5;overflow:hidden;perspective:1050px;touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse at center,#304653 0,transparent 76%),repeating-linear-gradient(90deg,transparent 0 25px,#90b4c00b 25px 26px),repeating-linear-gradient(0deg,#152530 0 25px,#90b4c018 25px 26px)}
 .viewport.dragging{cursor:grabbing;touch-action:none}
@@ -53,6 +54,9 @@ footer{color:var(--muted);font-size:13px;margin:13px 0}
 @media(max-width:930px){.layout{grid-template-columns:1fr}.items{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-height:none}.description{min-height:0}}
 @media(max-width:520px){.viewport{min-height:230px}.toolbar span{flex-basis:100%}.board{width:91%}.part{--depth:5px}.caption{font-size:6px}}
 /* Materials and raised panel hardware */
+.viewport{aspect-ratio:auto;height:clamp(420px,calc(100vh - 120px),1600px)}
+.viewer:fullscreen{border-radius:0;display:flex;flex-direction:column}.viewer:fullscreen .viewport{height:auto;flex:1}
+.viewport.rotate-ready,.viewport.rotate-ready .part{cursor:alias}
 .viewport{touch-action:none;background:radial-gradient(ellipse at 49% 37%,#344a56,#16252f 72%,#101c24)}
 .board{transform:translate3d(var(--pan-x,0px),var(--pan-y,0px),0) scale(var(--zoom,1)) rotateX(var(--x,34deg)) rotateY(var(--y,0deg)) rotateZ(var(--z,-9deg));background:repeating-linear-gradient(0deg,#fff0 0 2px,#fff3 3px,#263a4510 4px),linear-gradient(145deg,#f2f4f5,#9da9af 52%,#dde4e7 78%,#a9b8bf);border-color:#6a767e;box-shadow:0 0 0 2px #bfc9cf,0 0 0 6px #202b32,inset 0 0 0 2px #e6edf0;isolation:auto}
 .board::before{inset:-6px;background:linear-gradient(165deg,#6c7479,#20262d 45%,#49575e);box-shadow:0 24px 50px #000a}
@@ -192,11 +196,23 @@ footer{color:var(--muted);font-size:13px;margin:13px 0}
   border:1px solid #6b777d;border-radius:3px;
   background:linear-gradient(#edf0ee,#a9b4b8 25%,#ccd4d4 66%,#778489)
 }
-.roller.on .roller-arm{--lever-angle:-7.7deg}
+/* Lever positions: free (swung well out), riding on the thin rod, and pushed
+   fully in by the rod head. The plunger follows the lever. */
+.roller .roller-arm{--lever-angle:-24deg}
+.roller.lever-shaft .roller-arm{--lever-angle:-14deg}
+.roller.lever-head .roller-arm{--lever-angle:-7.7deg}
+/* The lever swings in smoothly as the rod head rides onto the wheel, and the
+   wheel's fork and an indicator turn green while the valve is actuated. */
+.roller-arm{transition:transform .18s ease-out}
+.roller-led{position:absolute;right:7%;top:9%;width:calc(var(--unit) * .9);aspect-ratio:1;border-radius:50%;transform:translateZ(.8px);pointer-events:none;background:radial-gradient(circle at 35% 30%,#8a9599,#3c474b 70%);box-shadow:inset 0 0 0 1px #2a3336}
+.roller.on .roller-led{background:radial-gradient(circle at 35% 30%,#eaffd9,#5fe04a 45%,#1f8a1a);box-shadow:0 0 calc(var(--unit) * .8) #6dff5a,inset 0 0 0 1px #1c6b18}
+.roller.on .roller-fork{background:linear-gradient(135deg,#d9ffd2,#62c85a 60%,#2f7d2b)}
 .cylinder .stroke-shaft{width:calc(var(--span) + 51.5873% * var(--stroke,0))}
 .cylinder .stroke-tip{left:calc(var(--start) + 51.5873% * var(--stroke,0))}
 /* Plunger lengths meet the underside at the rim nearest the hinge. */
-.roller:not(.on) .roller-plunger{--length:calc(var(--unit) * .7879)!important}
+.roller:not(.lever-head) .roller-plunger{--length:calc(var(--unit) * 1.34)!important}
+.roller.lever-shaft:not(.lever-head) .roller-plunger{--length:calc(var(--unit) * .7879)!important}
+.roller-plunger i,.roller-plunger .upright-cap{transition:height .18s ease-out,transform .18s ease-out}
 .roller-arm::before,.roller-arm::after{
   content:"";position:absolute;left:0;right:0;height:calc(var(--unit) * .36);
   background:linear-gradient(#657177,#d9dede)
@@ -486,7 +502,8 @@ footer{color:var(--muted);font-size:13px;margin:13px 0}
 <div class="layout">
 <section class="viewer" aria-label="ภาพสามมิติของแผงฝึก">
 <div class="viewport" id="viewport"><div class="board" id="board"><span class="case-wall front" aria-hidden="true"></span><span class="case-wall back" aria-hidden="true"></span><span class="case-wall left" aria-hidden="true"></span><span class="case-wall right" aria-hidden="true"></span></div></div>
-<div class="toolbar"><span>ลากซ้ายเพื่อหมุนรอบแผง · กด Ctrl ค้างแล้วลากซ้าย หรือใช้ลากขวาเพื่อเลื่อน · หมุนล้อเพื่อซูม</span>
+<div class="toolbar"><span>กด <b>Alt</b> ค้าง + ลากเมาส์ หรือ + หมุนล้อเมาส์ เพื่อหมุนแผง (Alt+Shift+ล้อ = เอียง) · คลิกซ้ายค้างแล้วลากเพื่อเลื่อนภาพ · หมุนล้อเพื่อซูม</span>
+<button class="control" id="fullscreen" aria-label="เต็มจอ">⛶ เต็มจอ</button>
 <button class="control" id="left" aria-label="หมุนซ้าย">↶</button>
 <button class="control" id="right" aria-label="หมุนขวา">↷</button>
 <button class="control" id="zoom-out" aria-label="ย่อภาพ">−</button><button class="control" id="zoom-in" aria-label="ขยายภาพ">+</button><button class="control" id="top">มุมบน</button>
@@ -868,7 +885,7 @@ function buildPart(componentIndex, instanceIndex, [left, top, width, height], ad
       addRound(wheel, 0, 100, .76);
       arm.innerHTML = '<span class="roller-fork near"></span><span class="roller-fork far"></span>';
       arm.append(wheel);
-      face.insertAdjacentHTML('beforeend', '<span class="roller-mark">3/2 · ROLLER</span>');
+      face.insertAdjacentHTML('beforeend', '<span class="roller-mark">3/2 · ROLLER</span><span class="roller-led" aria-hidden="true"></span>');
       const sensingWall = button.querySelector('.wall.back');
       sensingWall.append(arm);
       addUpright(sensingWall, 86, 50, .58, .35, 0, unionColors).classList.add('roller-pivot');
@@ -1025,6 +1042,21 @@ function rollerPressed(roller) {
   // roller's wheel (the last ~1% of stroke) until the head has passed it.
   return wheel >= rod.end - rod.headLength - WHEEL_REACH && wheel <= rod.end - WHEEL_REACH + .1;
 }
+// What the wheel is riding on, for drawing the lever: 'head' (the rod head,
+// fully pushed in), 'shaft' (the thinner rod, part way in) or '' (free).
+// Purely visual: the valve itself switches by rollerPressed().
+const WHEEL_RADIUS = .76;
+function rollerLever(roller) {
+  const sensing = rollerSensing(roller);
+  if (!sensing) return '';
+  const cyl = sensing.cyl, rod = rodGeometry(cyl);
+  const wheel = wheelX(roller);
+  const headStart = rod.end - rod.headLength;
+  if (wheel + WHEEL_RADIUS >= headStart && wheel - WHEEL_RADIUS <= rod.end) return 'head';
+  const shaftStart = cyl.left + cyl.width * .9 * .8;
+  if (wheel >= shaftStart && wheel <= headStart) return 'shaft';
+  return '';
+}
 // Snap targets for a roller: under each cylinder's axis, at the retracted and extended ends.
 function rollerSnaps(width) {
   const snaps = [];
@@ -1097,6 +1129,15 @@ viewport.addEventListener('wheel', event => {
   const bounds = viewport.getBoundingClientRect();
   const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1;
   const delta = Math.max(-150, Math.min(150, event.deltaY * units));
+  if (event.altKey) {
+    // Alt + wheel spins the board around (Alt + Shift + wheel tilts it).
+    // Some systems report Alt+Shift+wheel as horizontal scrolling.
+    const spin = Math.max(-150, Math.min(150, (event.deltaY || event.deltaX) * units));
+    updateView(event.shiftKey ? {tilt:camera.tilt - spin * .06} : {angle:(camera.angle + spin * .12) % 360});
+    clearTimeout(updateView.settle);
+    updateView.settle = setTimeout(() => board.classList.remove('moving'), 160);
+    return;
+  }
   zoomAt(Math.exp(-delta * .0025),
     event.clientX - bounds.left - bounds.width / 2,
     event.clientY - bounds.top - bounds.height / 2);
@@ -1105,16 +1146,26 @@ viewport.addEventListener('wheel', event => {
 viewport.addEventListener('pointerdown', event => {
   if (event.button > 2 || drag) return;
   suppressClick = false;
-  const pan = event.button !== 0 || event.ctrlKey || event.shiftKey;
+  // Rotation only while Alt is held; a plain drag pans, so students cannot
+  // spin the board by accident while wiring.
+  const pan = !(event.button === 0 && event.altKey);
   if (event.button !== 0) event.preventDefault();
-  drag = {id:event.pointerId, x:event.clientX, y:event.clientY, start:camera, pan, moved:false,
-    degreesPerPixel:360 / Math.max(1, viewport.clientWidth)};
+  drag = {id:event.pointerId, x:event.clientX, y:event.clientY, start:camera, pan, left:event.button === 0, moved:false,
+    degreesPerPixel:Math.max(.45, 360 / Math.max(1, viewport.clientWidth))};
   // Capture on the original button so a stationary click still selects it.
   const target = event.target.closest('.part') ?? viewport;
   target.setPointerCapture(event.pointerId);
 });
 viewport.addEventListener('pointermove', event => {
   if (drag?.id !== event.pointerId) return;
+  // Alt may be pressed or released mid-drag: switch between pan and rotate
+  // from the current position instead of requiring Alt before the click.
+  const pan = !(drag.left && event.altKey);
+  if (pan !== drag.pan) {
+    drag.pan = pan;
+    drag.x = event.clientX; drag.y = event.clientY; drag.start = camera;
+    viewport.classList.remove('panning', 'dragging');
+  }
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 5) return;
@@ -1131,6 +1182,18 @@ viewport.addEventListener('pointermove', event => {
       angle:(drag.start.angle + dx * drag.degreesPerPixel) % 360
     });
   }
+});
+// Show a rotate cursor while Alt is held, and stop a lone Alt press from
+// moving keyboard focus to the browser menu.
+const setRotateReady = on => viewport.classList.toggle('rotate-ready', on);
+window.addEventListener('keydown', event => { if (event.key === 'Alt') { event.preventDefault(); setRotateReady(true); } });
+window.addEventListener('keyup', event => { if (event.key === 'Alt') { event.preventDefault(); setRotateReady(false); } });
+window.addEventListener('blur', () => setRotateReady(false));
+viewport.addEventListener('pointermove', event => setRotateReady(event.altKey));
+document.querySelector('#fullscreen').addEventListener('click', () => {
+  const viewerEl = document.querySelector('.viewer');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else viewerEl.requestFullscreen?.();
 });
 viewport.addEventListener('lostpointercapture', event => {
   if (drag?.id !== event.pointerId) return;
@@ -1661,6 +1724,14 @@ let lastLive = '', lastStatus = '';
 function render() {
   for (const inst of instances) {
     inst.button.classList.toggle('on', inst.on);
+    if (inst.logic === 'roller') {
+      const lever = inst.on || inst.manual ? 'head' : rollerLever(inst);
+      if (inst.drawnLever !== lever) {
+        inst.button.classList.toggle('lever-head', lever === 'head');
+        inst.button.classList.toggle('lever-shaft', lever === 'shaft');
+        inst.drawnLever = lever;
+      }
+    }
     if (isCylinder(inst)) {
       const stroke = inst.stroke.toFixed(4);
       if (inst.drawnStroke !== stroke) { inst.button.style.setProperty('--stroke', stroke); inst.drawnStroke = stroke; }
@@ -1776,6 +1847,21 @@ function clickPort(id) {
   saveHoses();
 }
 
+let pendingTap = null;
+window.addEventListener('pointerup', event => {
+  const tap = pendingTap;
+  pendingTap = null;
+  if (!tap || tap.id !== event.pointerId || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >= 5) return;
+  if (tap.port) { clickPort(tap.port); return; }
+  const index = sim.hoses.indexOf(tap.hose);
+  if (index < 0) return;
+  remember();
+  logEvent('unhose', sim.hoses.splice(index, 1)[0]);
+  flash('ถอดสายแล้ว · กด Ctrl+Z เพื่อเลิกทำ');
+  playClick(1.1, .3);
+  saveHoses();
+}, true);
+window.addEventListener('pointercancel', () => { pendingTap = null; });
 let heldPart = null;
 const releaseHeld = () => { if (heldPart) { heldPart.manual = false; heldPart = null; } };
 viewport.addEventListener('pointerdown', event => {
@@ -1785,26 +1871,16 @@ viewport.addEventListener('pointerdown', event => {
     togglePlug(event.target.closest('.port-hit').dataset.port);
     return;
   }
-  if (event.button !== 0) return;
+  if (event.button !== 0 || event.altKey) return;
   let port = event.target.closest('.port-hit');
   const hose = event.target.closest('.hose-hit');
-  if (hose && !port) {
-    port = document.elementsFromPoint(event.clientX, event.clientY).find(el => el.classList?.contains('port-hit'));
-    if (!port) {
-      event.stopPropagation();
-      event.preventDefault();
-      remember();
-      logEvent('unhose', sim.hoses.splice(Number(hose.dataset.hose), 1)[0]);
-      flash('ถอดสายแล้ว · กด Ctrl+Z เพื่อเลิกทำ');
-      playClick(1.1, .3);
-      saveHoses();
-      return;
-    }
-  }
-  if (port) {
-    event.stopPropagation();
+  if (hose && !port) port = document.elementsFromPoint(event.clientX, event.clientY).find(el => el.classList?.contains('port-hit'));
+  // Ports and hoses act on a click (press and release without moving), so a
+  // left-drag that starts on them still pans the view.
+  if (port || hose) {
     event.preventDefault();
-    clickPort(port.dataset.port);
+    pendingTap = {id:event.pointerId, x:event.clientX, y:event.clientY,
+      port:port?.dataset.port, hose:port ? null : sim.hoses[Number(hose.dataset.hose)]};
     return;
   }
   const part = event.target.closest('.part.push, .part.roller');
@@ -2035,7 +2111,7 @@ window.addEventListener('keydown', event => {
 
 let moving = null;
 viewport.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || event.ctrlKey || event.shiftKey) return;
+  if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey) return;
   if (event.target.closest('.port-hit, .hose-hit')) return;
   const part = event.target.closest('.part.added');
   if (!part) return;
