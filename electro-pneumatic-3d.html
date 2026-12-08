@@ -13,6 +13,8 @@ nav{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;color:inherit;backgr
 button:hover,button[aria-pressed=true]{background:#314b65}button:focus-visible,canvas:focus-visible{outline:2px solid #84d5ff;outline-offset:3px}
 .stage.tall{height:clamp(620px,96vh,1300px)}
 .stage{position:relative;height:clamp(480px,82vh,1000px);overflow:hidden;border-radius:16px;border:1px solid #344253;background:radial-gradient(ellipse at 50% 39%,#394958,#16202d 75%)}
+#touch-debug{position:absolute;left:8px;top:8px;margin:0;padding:6px 8px;pointer-events:none;background:#000c;color:#9f9;font:12px/1.4 monospace;border-radius:6px;white-space:pre}
+#build{color:#6f8296;font-size:12px;cursor:pointer}
 .stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #344253;border-radius:12px;padding:12px}
@@ -59,7 +61,7 @@ footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #34425
 </head>
 <body>
 <main>
-<header><div><h1>ชุดฝึกไฟฟ้า–ลม 3D</h1><p>แบบจำลองอุปกรณ์บนแผงฝึก 24 VDC</p></div>
+<header><div><h1>ชุดฝึกไฟฟ้า–ลม 3D</h1><p>แบบจำลองอุปกรณ์บนแผงฝึก 24 VDC <span id="build">· รุ่น 8 ธ.ค. 69 (touch 2)</span></p></div>
 <nav aria-label="ป้ายบนแผง"><button id="relay-addon" aria-pressed="false">＋ หน้าสัมผัสรีเลย์ 1–2 (4CO)</button><button id="expansion" aria-pressed="false">＋ เพิ่มแผงเสริม</button><button id="toggle" aria-pressed="true">ป้ายอุปกรณ์</button></nav></header>
 <section class="work" aria-label="งานของนักศึกษา">
   <div id="work-start" class="work-row">
@@ -83,7 +85,7 @@ footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #34425
     <p id="work-msg" role="status">นักศึกษา: กรอกรหัสและชื่อแล้วกด "เริ่มทำงาน" ทุกขั้นตอนจะถูกบันทึกลงไฟล์งานที่ส่งอาจารย์</p>
   </div>
 </section>
-<div class="stage"><canvas id="view" tabindex="0" aria-label="โมเดลชุดฝึกไฟฟ้า–ลม 3 มิติ ใช้ปุ่มลูกศรเพื่อหมุน และปุ่มบวกหรือลบเพื่อซูม"></canvas><svg id="overlay" aria-hidden="true"></svg><div id="tip" hidden></div><div id="selection" hidden></div><p id="error" role="status" hidden>เปิดโมเดล 3 มิติไม่สำเร็จ ลองโหลดหน้าใหม่ หรือเปิดไฟล์ใน Chrome หรือ Edge</p></div>
+<div class="stage"><canvas id="view" tabindex="0" aria-label="โมเดลชุดฝึกไฟฟ้า–ลม 3 มิติ ใช้ปุ่มลูกศรเพื่อหมุน และปุ่มบวกหรือลบเพื่อซูม"></canvas><svg id="overlay" aria-hidden="true"></svg><div id="tip" hidden></div><div id="selection" hidden></div><pre id="touch-debug" hidden></pre><p id="error" role="status" hidden>เปิดโมเดล 3 มิติไม่สำเร็จ ลองโหลดหน้าใหม่ หรือเปิดไฟล์ใน Chrome หรือ Edge</p></div>
 <footer>
   <div class="toolbar-row">
     <p id="guide">ลากซ้ายเพื่อเลื่อน · Alt + ลากซ้ายเพื่อหมุน · หมุนล้อหรือลากขวาเพื่อซูม</p>
@@ -1559,8 +1561,9 @@ function start() {
   const guide=document.querySelector('#guide');
   // Tablets get finger instructions instead of mouse ones.
   const touchScreen=matchMedia('(pointer:coarse)').matches;
-  if(touchScreen) guide.textContent='ลาก 1 นิ้วเพื่อเลื่อน · บีบ 2 นิ้วเพื่อซูม · บิด 2 นิ้วเพื่อหมุน · ลาก 2 นิ้วขึ้น–ลงเพื่อเอียง';
-  const defaultGuide=guide.textContent;
+  const touchGuide='ลาก 1 นิ้วเพื่อเลื่อน · บีบ 2 นิ้วเพื่อซูม · บิด 2 นิ้วเพื่อหมุน · ลาก 2 นิ้วขึ้น–ลงเพื่อเอียง';
+  if(touchScreen) guide.textContent=touchGuide;
+  let defaultGuide=guide.textContent;
   let selecting=false;
   let drag;
   function setSelectionMode(enabled) {
@@ -1618,6 +1621,31 @@ function start() {
     else gesture=gestureInfo(e.touches);
   });
   canvas.addEventListener('pointercancel',()=>{releaseHeld();drag=undefined;});
+  // Add #debug to the address, or tap the version label, to see what the
+  // browser reports for each finger.
+  let debugOn=false;
+  function startTouchDebug() {
+    if(debugOn) return;
+    debugOn=true;
+    const box=document.querySelector('#touch-debug');
+    box.hidden=false;
+    const lines=[];
+    const note=text=>{lines.unshift(text);lines.length=Math.min(lines.length,12);
+      box.textContent='gesture: '+(gesture?'ON':'off')+'  yaw '+yaw.toFixed(2)+'  zoom '+zoomTarget.toFixed(1)+'\n'+lines.join('\n');};
+    for(const type of ['touchstart','touchmove','touchend','touchcancel'])
+      canvas.addEventListener(type,e=>note(type+' touches='+e.touches.length+' cancelable='+e.cancelable),{passive:true});
+    for(const type of ['pointerdown','pointerup','pointercancel'])
+      canvas.addEventListener(type,e=>note(type+' '+e.pointerType+' id='+e.pointerId+(e.isPrimary?' primary':'')));
+    note('debug on · '+navigator.userAgent.slice(0,60));
+  }
+  if(/debug/.test(location.hash)) startTouchDebug();
+  document.querySelector('#build').addEventListener('click',startTouchDebug);
+  // Real tablets report a coarse pointer at load; switch the hint on the first touch as well.
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch' && guide.textContent===defaultGuide && !touchScreen){
+      guide.textContent=touchGuide;defaultGuide=touchGuide;
+    }
+  });
   // Safari's own pinch handling would zoom the whole page instead of the board.
   for(const type of ['gesturestart','gesturechange','gestureend']) canvas.addEventListener(type,e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
