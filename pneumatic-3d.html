@@ -55,6 +55,16 @@ footer{color:var(--muted);font-size:13px;margin:13px 0}
 @media(max-width:520px){.viewport{min-height:230px}.toolbar span{flex-basis:100%}.board{width:91%}.part{--depth:5px}.caption{font-size:6px}}
 /* Materials and raised panel hardware */
 .viewport{aspect-ratio:auto;height:clamp(420px,calc(100vh - 120px),1600px)}
+/* Touch screens (iPad): a touch on the board moves the board, not the page,
+   so leave a good strip of page above and below it to scroll with, and make
+   the controls finger-sized. */
+@media (pointer:coarse){
+  .viewport{height:clamp(320px,62vh,900px);height:clamp(320px,62dvh,900px)}
+  .control{min-height:40px;padding:8px 13px;font-size:14px}
+  .toolbar,.simbar{gap:9px}
+  .simbar input,.simbar select{min-height:38px;font-size:15px}
+  html{-webkit-text-size-adjust:100%}
+}
 .viewer:fullscreen{border-radius:0;display:flex;flex-direction:column}.viewer:fullscreen .viewport{height:auto;flex:1}
 .viewport.rotate-ready,.viewport.rotate-ready .part{cursor:alias}
 .viewport{touch-action:none;background:radial-gradient(ellipse at 49% 37%,#344a56,#16252f 72%,#101c24)}
@@ -502,8 +512,9 @@ footer{color:var(--muted);font-size:13px;margin:13px 0}
 <div class="layout">
 <section class="viewer" aria-label="ภาพสามมิติของแผงฝึก">
 <div class="viewport" id="viewport"><div class="board" id="board"><span class="case-wall front" aria-hidden="true"></span><span class="case-wall back" aria-hidden="true"></span><span class="case-wall left" aria-hidden="true"></span><span class="case-wall right" aria-hidden="true"></span></div></div>
-<div class="toolbar"><span>กด <b>Alt</b> ค้าง + ลากเมาส์ หรือ + หมุนล้อเมาส์ เพื่อหมุนแผง (Alt+Shift+ล้อ = เอียง) · คลิกซ้ายค้างแล้วลากเพื่อเลื่อนภาพ · หมุนล้อเพื่อซูม</span>
+<div class="toolbar"><span>กด <b>Alt</b> ค้าง + ลากเมาส์ หรือ + หมุนล้อเมาส์ เพื่อหมุนแผง (Alt+Shift+ล้อ = เอียง) · คลิกซ้ายค้างแล้วลากเพื่อเลื่อนภาพ · หมุนล้อเพื่อซูม · iPad: 2 นิ้วถ่าง/หุบ = ซูม, บิด = หมุน หรือกด "↻ โหมดหมุน"</span>
 <button class="control" id="fullscreen" aria-label="เต็มจอ">⛶ เต็มจอ</button>
+<button class="control" id="rotate-mode" aria-pressed="false" title="เปิดแล้วลากนิ้วเดียว/เมาส์เพื่อหมุนแผง">↻ โหมดหมุน</button>
 <button class="control" id="left" aria-label="หมุนซ้าย">↶</button>
 <button class="control" id="right" aria-label="หมุนขวา">↷</button>
 <button class="control" id="zoom-out" aria-label="ย่อภาพ">−</button><button class="control" id="zoom-in" aria-label="ขยายภาพ">+</button><button class="control" id="top">มุมบน</button>
@@ -1010,6 +1021,7 @@ function cylinderName(inst) { return (inst.logic === 'cylD' ? 'DA' : 'SA') + (in
 // ---------------------------------------------------------------------------
 const ROLLER_GAP = 4.42;          // roller back edge below the cylinder axis
 const WHEEL_REACH = .8;           // wheel sits this far behind the head's end at a stroke end
+const ROLLER_WINDOW = .02;        // valve is actuated within this stroke fraction of the roller
 function rodGeometry(cyl) {
   const face = cyl.width * .9;
   const headLength = face * (cyl.logic === 'cylD' ? .12 : .09);
@@ -1036,11 +1048,10 @@ function rollerSensing(roller) {
 function rollerPressed(roller) {
   const sensing = rollerSensing(roller);
   if (!sensing) return false;
-  const rod = rodGeometry(sensing.cyl);
-  const wheel = wheelX(roller);
-  // Pressed from the moment the head's end is within 0.1 unit of a stroke-end
-  // roller's wheel (the last ~1% of stroke) until the head has passed it.
-  return wheel >= rod.end - rod.headLength - WHEEL_REACH && wheel <= rod.end - WHEEL_REACH + .1;
+  // The valve switches only when the rod is within 2% of stroke (about 1 mm)
+  // of the roller's position, like a real limit valve at a stroke end. The
+  // rod head riding over the wheel before that only partly moves the lever.
+  return Math.abs(sensing.cyl.stroke - sensing.at) <= ROLLER_WINDOW;
 }
 // What the wheel is riding on, for drawing the lever: 'head' (the rod head,
 // fully pushed in), 'shaft' (the thinner rod, part way in) or '' (free).
@@ -1088,6 +1099,7 @@ const initialView = { tilt:39, yaw:-12, angle:-11, x:0, y:0, zoom:1 };
 let camera = { ...initialView };
 let drag;
 let suppressClick = false;
+let rotateMode = false;
 
 function updateView(changes) {
   camera = { ...camera, ...changes };
@@ -1148,19 +1160,19 @@ viewport.addEventListener('pointerdown', event => {
   suppressClick = false;
   // Rotation only while Alt is held; a plain drag pans, so students cannot
   // spin the board by accident while wiring.
-  const pan = !(event.button === 0 && event.altKey);
+  const pan = !(event.button === 0 && (event.altKey || rotateMode));
   if (event.button !== 0) event.preventDefault();
   drag = {id:event.pointerId, x:event.clientX, y:event.clientY, start:camera, pan, left:event.button === 0, moved:false,
     degreesPerPixel:Math.max(.45, 360 / Math.max(1, viewport.clientWidth))};
   // Capture on the original button so a stationary click still selects it.
   const target = event.target.closest('.part') ?? viewport;
-  target.setPointerCapture(event.pointerId);
+  try { target.setPointerCapture(event.pointerId); } catch { /* pointer already gone */ }
 });
 viewport.addEventListener('pointermove', event => {
   if (drag?.id !== event.pointerId) return;
   // Alt may be pressed or released mid-drag: switch between pan and rotate
   // from the current position instead of requiring Alt before the click.
-  const pan = !(drag.left && event.altKey);
+  const pan = !(drag.left && (event.altKey || rotateMode));
   if (pan !== drag.pan) {
     drag.pan = pan;
     drag.x = event.clientX; drag.y = event.clientY; drag.start = camera;
@@ -1185,16 +1197,80 @@ viewport.addEventListener('pointermove', event => {
 });
 // Show a rotate cursor while Alt is held, and stop a lone Alt press from
 // moving keyboard focus to the browser menu.
-const setRotateReady = on => viewport.classList.toggle('rotate-ready', on);
+const setRotateReady = on => viewport.classList.toggle('rotate-ready', on || rotateMode);
 window.addEventListener('keydown', event => { if (event.key === 'Alt') { event.preventDefault(); setRotateReady(true); } });
 window.addEventListener('keyup', event => { if (event.key === 'Alt') { event.preventDefault(); setRotateReady(false); } });
 window.addEventListener('blur', () => setRotateReady(false));
 viewport.addEventListener('pointermove', event => setRotateReady(event.altKey));
 document.querySelector('#fullscreen').addEventListener('click', () => {
   const viewerEl = document.querySelector('.viewer');
-  if (document.fullscreenElement) document.exitFullscreen();
-  else viewerEl.requestFullscreen?.();
+  const current = document.fullscreenElement ?? document.webkitFullscreenElement;
+  if (current) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+  else (viewerEl.requestFullscreen ?? viewerEl.webkitRequestFullscreen)?.call(viewerEl);
 });
+// Rotate mode: a one-finger (or plain mouse) drag rotates instead of panning,
+// for tablets and anyone without an Alt key.
+const rotateButton = document.querySelector('#rotate-mode');
+rotateButton.addEventListener('click', () => {
+  rotateMode = !rotateMode;
+  rotateButton.setAttribute('aria-pressed', rotateMode);
+  setRotateReady(false);
+});
+
+// Two-finger touch: pinch to zoom, twist to rotate, move both fingers to pan.
+// Listens on window in the capture phase so it sees every finger even when a
+// port, hose or part handler takes the first touch.
+const touches = new Map();
+let pinch = null;
+const touchPair = () => {
+  const [a, b] = [...touches.values()];
+  return {d:Math.hypot(b.x - a.x, b.y - a.y), a:Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI,
+    x:(a.x + b.x) / 2, y:(a.y + b.y) / 2};
+};
+window.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' || !viewport.contains(event.target)) return;
+  touches.set(event.pointerId, {x:event.clientX, y:event.clientY});
+  if (touches.size < 2) return;
+  // Extra fingers never reach the port, part or drag handlers.
+  event.stopPropagation();
+  if (touches.size > 2) return;
+  // Second finger down: cancel whatever the first finger started.
+  drag = undefined;
+  pendingTap = null;
+  releaseHeld();
+  if (moving) { restore(moving.before); moving = null; }
+  sim.pending = null;
+  suppressClick = true;
+  const box = viewport.getBoundingClientRect();
+  pinch = {start:camera, from:touchPair(), cx:box.left + box.width / 2, cy:box.top + box.height / 2};
+  board.classList.add('moving');
+}, true);
+window.addEventListener('pointermove', event => {
+  if (!touches.has(event.pointerId)) return;
+  touches.set(event.pointerId, {x:event.clientX, y:event.clientY});
+  if (!pinch || touches.size !== 2) return;
+  const now = touchPair(), from = pinch.from, start = pinch.start;
+  const zoom = Math.max(.4, Math.min(8, start.zoom * now.d / Math.max(1, from.d)));
+  const ratio = zoom / start.zoom;
+  // Keep the point between the fingers fixed while zooming, then follow them.
+  const fx = from.x - pinch.cx, fy = from.y - pinch.cy;
+  let turn = now.a - from.a;
+  if (turn > 180) turn -= 360; else if (turn < -180) turn += 360;
+  updateView({zoom, x:fx + (start.x - fx) * ratio + (now.x - from.x), y:fy + (start.y - fy) * ratio + (now.y - from.y),
+    angle:(start.angle + turn) % 360});
+}, true);
+const touchEnd = event => {
+  if (!touches.delete(event.pointerId)) return;
+  if (pinch && touches.size < 2) {
+    pinch = null;
+    clearTimeout(updateView.settle);
+    updateView.settle = setTimeout(() => board.classList.remove('moving'), 160);
+  }
+};
+window.addEventListener('pointerup', touchEnd, true);
+window.addEventListener('pointercancel', touchEnd, true);
+// Stop Safari's own page pinch-zoom from fighting the board's.
+for (const type of ['gesturestart', 'gesturechange']) viewport.addEventListener(type, event => event.preventDefault());
 viewport.addEventListener('lostpointercapture', event => {
   if (drag?.id !== event.pointerId) return;
   drag = undefined;
@@ -1725,7 +1801,7 @@ function render() {
   for (const inst of instances) {
     inst.button.classList.toggle('on', inst.on);
     if (inst.logic === 'roller') {
-      const lever = inst.on || inst.manual ? 'head' : rollerLever(inst);
+      const lever = inst.on || inst.manual ? 'head' : rollerLever(inst) ? 'shaft' : '';
       if (inst.drawnLever !== lever) {
         inst.button.classList.toggle('lever-head', lever === 'head');
         inst.button.classList.toggle('lever-shaft', lever === 'shaft');
@@ -2111,7 +2187,7 @@ window.addEventListener('keydown', event => {
 
 let moving = null;
 viewport.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || rotateMode) return;
   if (event.target.closest('.port-hit, .hose-hit')) return;
   const part = event.target.closest('.part.added');
   if (!part) return;
