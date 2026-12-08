@@ -90,6 +90,8 @@ footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #34425
     <nav aria-label="หมุนและซูม">
       <button id="rotate-left" aria-label="หมุนซ้าย" title="หมุนซ้าย">↶</button>
       <button id="rotate-right" aria-label="หมุนขวา" title="หมุนขวา">↷</button>
+      <button id="tilt-up" aria-label="เอียงไปทางมุมบน" title="เอียงไปทางมุมบน">▲</button>
+      <button id="tilt-down" aria-label="เอียงไปทางมุมข้าง" title="เอียงไปทางมุมข้าง">▼</button>
       <button id="zoom-out" aria-label="ซูมออก" title="ซูมออก">−</button>
       <button id="zoom-in" aria-label="ซูมเข้า" title="ซูมเข้า">+</button>
     </nav>
@@ -1580,16 +1582,26 @@ function start() {
   // ---- Touch (iPad / tablets) ----------------------------------------------
   // One finger: pan, tap a jack, hold a push button (same as the left mouse button).
   // Two fingers: pinch = zoom, twist = rotate, slide both up/down = tilt.
-  const touches=new Map();
+  // Two-finger gestures use Touch Events with preventDefault(): iPad Safari otherwise
+  // claims a pinch for itself and cancels the pointer events mid-gesture.
   let gesture=null;
-  function gestureInfo() {
-    const [a,b]=[...touches.values()];
-    return {dist:Math.hypot(b.x-a.x,b.y-a.y)||1,angle:Math.atan2(b.y-a.y,b.x-a.x),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};
+  function gestureInfo(list) {
+    const a=list[0],b=list[1];
+    return {dist:Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY)||1,
+      angle:Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX),
+      mx:(a.clientX+b.clientX)/2,my:(a.clientY+b.clientY)/2};
   }
-  function touchGesture(e) {
-    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(!gesture || touches.size<2) return;
-    const g=gestureInfo();
+  canvas.addEventListener('touchstart',e=>{
+    if(e.touches.length<2) return;
+    e.preventDefault();
+    // A second finger turns the one-finger pan / press into a two-finger gesture.
+    releaseHeld();drag=undefined;selection.hidden=true;
+    gesture=gestureInfo(e.touches);
+  },{passive:false});
+  canvas.addEventListener('touchmove',e=>{
+    e.preventDefault();
+    if(!gesture || e.touches.length<2) return;
+    const g=gestureInfo(e.touches);
     let turn=g.angle-gesture.angle;
     if(turn>Math.PI) turn-=2*Math.PI;
     if(turn<-Math.PI) turn+=2*Math.PI;
@@ -1599,27 +1611,17 @@ function start() {
     target=target.map((v,i)=>v-distance*offset[i]);
     zoom(gesture.dist/g.dist,g.mx,g.my);
     gesture=g;
-  }
-  function endTouch(e) {
-    if(!touches.delete(e.pointerId)) return false;
-    const wasGesture=!!gesture;
-    if(touches.size<2) gesture=null;
-    return wasGesture;
-  }
-  canvas.addEventListener('pointerdown',e=>{
-    if(e.pointerType!=='touch') return;
-    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(touches.size===2){
-      // A second finger turns the one-finger pan / press into a two-finger gesture.
-      releaseHeld();drag=undefined;selection.hidden=true;
-      gesture=gestureInfo();
-    }
+    schedule();
+  },{passive:false});
+  for(const type of ['touchend','touchcancel']) canvas.addEventListener(type,e=>{
+    if(e.touches.length<2) gesture=null;
+    else gesture=gestureInfo(e.touches);
   });
-  canvas.addEventListener('pointercancel',e=>{endTouch(e);releaseHeld();drag=undefined;});
+  canvas.addEventListener('pointercancel',()=>{releaseHeld();drag=undefined;});
   // Safari's own pinch handling would zoom the whole page instead of the board.
-  for(const type of ['gesturestart','gesturechange']) canvas.addEventListener(type,e=>e.preventDefault());
+  for(const type of ['gesturestart','gesturechange','gestureend']) canvas.addEventListener(type,e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
-    if(touches.size>1) return;
+    if(gesture) return;
     if(!e.isPrimary || (e.button!==0 && (selecting || e.button!==2))) return;
     canvas.focus({preventScroll:true});
     canvas.setPointerCapture(e.pointerId);
@@ -1634,10 +1636,7 @@ function start() {
     if(drag?.held){const held=drag.held;drag.held=null;held.up();}
   }
   canvas.addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch' && touches.has(e.pointerId)){
-      touchGesture(e);
-      if(gesture){schedule();return;}
-    }
+    if(gesture && e.pointerType==='touch') return;
     setMouse(e);
     if(drag?.id!==e.pointerId) {hover(e);return;}
     if(drag.held) return;
@@ -1665,7 +1664,6 @@ function start() {
     drag.x=e.clientX;drag.y=e.clientY;schedule();
   });
   canvas.addEventListener('pointerup',e=>{
-    if(endTouch(e)) return;
     if(drag?.id!==e.pointerId) return;
     if(drag.held) {releaseHeld();return;}
     if(!drag.area) {
@@ -2309,6 +2307,9 @@ function start() {
   }
   document.querySelector('#rotate-left').onclick=()=>rotate(.22);
   document.querySelector('#rotate-right').onclick=()=>rotate(-.22);
+  const tilt=amount=>{pitch=clamp(pitch+amount,.12,1.565);zoomTarget=distance;zoomAnchor=null;schedule();};
+  document.querySelector('#tilt-up').onclick=()=>tilt(.15);
+  document.querySelector('#tilt-down').onclick=()=>tilt(-.15);
   document.querySelector('#zoom-in').onclick=()=>zoom(.85);
   document.querySelector('#zoom-out').onclick=()=>zoom(1/.85);
   areaButton.onclick=()=>setSelectionMode(!selecting);
