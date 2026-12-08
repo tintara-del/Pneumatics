@@ -13,6 +13,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;color:inherit;backgr
 button:hover,button[aria-pressed=true]{background:#314b65}button:focus-visible,canvas:focus-visible{outline:2px solid #84d5ff;outline-offset:3px}
 .stage.tall{height:clamp(620px,96vh,1300px)}
 .stage{position:relative;height:clamp(480px,82vh,1000px);overflow:hidden;border-radius:16px;border:1px solid #344253;background:radial-gradient(ellipse at 50% 39%,#394958,#16202d 75%)}
+.stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 footer{margin-top:10px;font-size:14px;background:#182633;border:1px solid #344253;border-radius:12px;padding:12px}
 .toolbar-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
@@ -1554,6 +1555,9 @@ function start() {
   const areaButton=document.querySelector('#area-zoom');
   const selection=document.querySelector('#selection');
   const guide=document.querySelector('#guide');
+  // Tablets get finger instructions instead of mouse ones.
+  const touchScreen=matchMedia('(pointer:coarse)').matches;
+  if(touchScreen) guide.textContent='ลาก 1 นิ้วเพื่อเลื่อน · บีบ 2 นิ้วเพื่อซูม · บิด 2 นิ้วเพื่อหมุน · ลาก 2 นิ้วขึ้น–ลงเพื่อเอียง';
   const defaultGuide=guide.textContent;
   let selecting=false;
   let drag;
@@ -1573,7 +1577,49 @@ function start() {
     const startY=clamp(drag.originY-rect.top,0,rect.height);
     return {rect,left:Math.min(startX,x),top:Math.min(startY,y),width:Math.abs(startX-x),height:Math.abs(startY-y)};
   }
+  // ---- Touch (iPad / tablets) ----------------------------------------------
+  // One finger: pan, tap a jack, hold a push button (same as the left mouse button).
+  // Two fingers: pinch = zoom, twist = rotate, slide both up/down = tilt.
+  const touches=new Map();
+  let gesture=null;
+  function gestureInfo() {
+    const [a,b]=[...touches.values()];
+    return {dist:Math.hypot(b.x-a.x,b.y-a.y)||1,angle:Math.atan2(b.y-a.y,b.x-a.x),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};
+  }
+  function touchGesture(e) {
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!gesture || touches.size<2) return;
+    const g=gestureInfo();
+    let turn=g.angle-gesture.angle;
+    if(turn>Math.PI) turn-=2*Math.PI;
+    if(turn<-Math.PI) turn+=2*Math.PI;
+    yaw+=turn;
+    pitch=clamp(pitch+(g.my-gesture.my)*.006,.12,1.565);
+    const offset=screenOffset(g.mx-gesture.mx,0,canvas.getBoundingClientRect());
+    target=target.map((v,i)=>v-distance*offset[i]);
+    zoom(gesture.dist/g.dist,g.mx,g.my);
+    gesture=g;
+  }
+  function endTouch(e) {
+    if(!touches.delete(e.pointerId)) return false;
+    const wasGesture=!!gesture;
+    if(touches.size<2) gesture=null;
+    return wasGesture;
+  }
   canvas.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch') return;
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(touches.size===2){
+      // A second finger turns the one-finger pan / press into a two-finger gesture.
+      releaseHeld();drag=undefined;selection.hidden=true;
+      gesture=gestureInfo();
+    }
+  });
+  canvas.addEventListener('pointercancel',e=>{endTouch(e);releaseHeld();drag=undefined;});
+  // Safari's own pinch handling would zoom the whole page instead of the board.
+  for(const type of ['gesturestart','gesturechange']) canvas.addEventListener(type,e=>e.preventDefault());
+  canvas.addEventListener('pointerdown',e=>{
+    if(touches.size>1) return;
     if(!e.isPrimary || (e.button!==0 && (selecting || e.button!==2))) return;
     canvas.focus({preventScroll:true});
     canvas.setPointerCapture(e.pointerId);
@@ -1588,6 +1634,10 @@ function start() {
     if(drag?.held){const held=drag.held;drag.held=null;held.up();}
   }
   canvas.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch' && touches.has(e.pointerId)){
+      touchGesture(e);
+      if(gesture){schedule();return;}
+    }
     setMouse(e);
     if(drag?.id!==e.pointerId) {hover(e);return;}
     if(drag.held) return;
@@ -1615,11 +1665,13 @@ function start() {
     drag.x=e.clientX;drag.y=e.clientY;schedule();
   });
   canvas.addEventListener('pointerup',e=>{
+    if(endTouch(e)) return;
     if(drag?.id!==e.pointerId) return;
     if(drag.held) {releaseHeld();return;}
     if(!drag.area) {
       const moved=Math.hypot(e.clientX-drag.originX,e.clientY-drag.originY);
-      if(!drag.zoom && moved<5) handlePortClick(e);
+      // A fingertip wobbles more than a mouse: allow a little more slack for taps.
+      if(!drag.zoom && moved<(e.pointerType==='touch'?12:5)) handlePortClick(e);
       return;
     }
     const {rect,left,top,width,height}=areaBounds(e);
