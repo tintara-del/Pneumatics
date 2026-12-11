@@ -29,9 +29,11 @@ h2{margin:0;font-size:20px} .heading small{color:#aebcc8}
 .controller{padding:9px 7px;max-width:100%}.relay-bank{position:relative;display:flex;justify-content:center;gap:15px;flex-wrap:wrap}.relay .face{min-width:136px}.pgroups{display:flex;justify-content:center;gap:9px}.pgroup small{font:10px monospace;color:#9fc3d1;margin:2px 0}.relay .pins{margin-top:0}.controller .pins{flex-wrap:wrap}.relay{background:linear-gradient(140deg,#346b80,#173642 52%,#14232a);border-color:#55899c}
 /* รีเลย์ 3 ตัว: ราง DIN แยกตามแถว (รองรับการขึ้นบรรทัดใหม่) และขั้วเล็กลงเล็กน้อย */
 .rail.multi::before{display:none}
-.rail.multi .relay-bank{gap:26px 14px}
+.rail.multi .relay-bank{gap:20px 8px}
+/* แผง Relay: รีเลย์ 3 ตัวเรียงแถวเดียว และลดระยะห่างแถว ให้เห็นปุ่ม (input) กับหลอด/Servo (output) ในจอเดียว */
+.board:has(.rail.multi){gap:48px;padding:30px 10px}
 .rail.multi .relay::before{content:"";position:absolute;z-index:-1;left:-15px;right:-15px;top:50%;height:34px;margin-top:-17px;border-block:4px ridge #919ba3;background:linear-gradient(#707d86,#252e35,#6d7982);box-shadow:0 4px 7px #0008}
-.relay .pin{min-width:21px}.relay .pins{gap:3px}.relay .pgroups{gap:7px}
+.relay .pin{min-width:18px;padding:2px 1px}.relay .pin i{font-size:8px}.relay .pins{gap:2px}.relay .pgroups{gap:4px}.relay.controller{padding:8px 5px}
 /* Servo + สายพาน */
 .servo{padding:8px 8px 6px}
 .leds [data-led=ALM].active::before{background:#ff635d;box-shadow:0 0 9px #f65}
